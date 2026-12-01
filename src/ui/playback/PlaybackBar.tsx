@@ -117,11 +117,12 @@ export function PlaybackBar({ variant = 'app' }: { variant?: 'app' | 'stage' }) 
         <span
           className={clsx('hidden rounded-full px-2 py-0.5 text-[11px] font-medium sm:inline',
             status === 'running' && 'animate-pulse bg-hl-visited/20 text-hl-visited',
-            runStatus === 'limit-steps' || runStatus === 'timeout' || runStatus === 'limit-depth' ? 'bg-hl-changed/15 text-hl-changed' : '',
+            runStatus === 'limit-steps' || runStatus === 'timeout' || runStatus === 'limit-depth' || runStatus === 'limit-memory'
+              ? 'bg-hl-changed/15 text-hl-changed' : '',
             runStatus === 'error' && 'bg-hl-error/15 text-hl-error')}
         >
           {status === 'running' ? 'running…' : runStatus === 'limit-steps' ? 'step limit' : runStatus === 'timeout' ? 'timeout'
-            : runStatus === 'limit-depth' ? 'depth limit' : runStatus === 'error' ? 'error' : ''}
+            : runStatus === 'limit-depth' ? 'depth limit' : runStatus === 'limit-memory' ? 'memory limit' : runStatus === 'error' ? 'error' : ''}
         </span>
         <span className="font-mono text-xs text-ink-dim tabular-nums" data-testid={tid('step-counter')}>
           Step {view?.i ?? 0} / {view?.last ?? 0}

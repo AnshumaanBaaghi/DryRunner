@@ -6,6 +6,7 @@
 import type { V } from '../types/values';
 import type { Membrane } from './membrane';
 import { ArrayProto as P } from './primordials';
+import { MAX_ELEMS } from './registry';
 
 type Fn = (this: unknown, ...args: unknown[]) => unknown;
 
@@ -22,6 +23,18 @@ export function arrayMethods(m: Membrane): Record<PropertyKey, Fn> {
     for (let i = 0; i < arr.length; i++) out[i] = m.ser(arr[i]);
     return out;
   };
+  /**
+   * The array after a whole-array change, capped like an alloc (`length` says how long it really is): a big
+   * array refilled every step would otherwise flood the page with its full contents.
+   */
+  const afterOf = (arr: unknown[]): { after: V[]; length?: number } => {
+    if (arr.length <= MAX_ELEMS) return { after: serAll(arr) };
+    const after: V[] = new Array(MAX_ELEMS);
+    for (let i = 0; i < MAX_ELEMS; i++) after[i] = m.ser(arr[i]);
+    return { after, length: arr.length };
+  };
+  /** Where each element came from: only for arrays shown whole. */
+  const permOf = (order: number[]) => (order.length <= MAX_ELEMS ? { perm: order } : {});
   const unwrapAll = (arr: unknown[]): unknown[] => {
     const out: unknown[] = new Array(arr.length);
     for (let i = 0; i < arr.length; i++) out[i] = m.unwrap(arr[i]);
@@ -122,7 +135,7 @@ export function arrayMethods(m: Membrane): Record<PropertyKey, Fn> {
         raw[k++] = values[idx];
       }
       for (; k < n; k++) delete raw[k];
-      m.mutate(raw, 'sort', [], { perm: order, after: serAll(raw) });
+      m.mutate(raw, 'sort', [], { ...permOf(order), ...afterOf(raw) });
       return this;
     },
     reverse() {
@@ -132,7 +145,7 @@ export function arrayMethods(m: Membrane): Record<PropertyKey, Fn> {
       const n = raw.length;
       const perm: number[] = new Array(n);
       for (let i = 0; i < n; i++) perm[i] = n - 1 - i;
-      m.mutate(raw, 'reverse', [], { perm, after: serAll(raw) });
+      m.mutate(raw, 'reverse', [], { ...permOf(perm), ...afterOf(raw) });
       return this;
     },
     fill(...args) {
@@ -140,14 +153,14 @@ export function arrayMethods(m: Membrane): Record<PropertyKey, Fn> {
       if (!raw) return Reflect.apply(P.fill, this, args);
       const rawArgs = args.length ? [m.unwrap(args[0]), ...args.slice(1)] : args;
       Reflect.apply(P.fill, raw, rawArgs);
-      m.mutate(raw, 'fill', [], { after: serAll(raw) });
+      m.mutate(raw, 'fill', [], afterOf(raw));
       return this;
     },
     copyWithin(...args) {
       const raw = rawOf(this);
       if (!raw) return Reflect.apply(P.copyWithin, this, args);
       Reflect.apply(P.copyWithin, raw, args);
-      m.mutate(raw, 'copyWithin', [], { after: serAll(raw) });
+      m.mutate(raw, 'copyWithin', [], afterOf(raw));
       return this;
     },
     at(i) {

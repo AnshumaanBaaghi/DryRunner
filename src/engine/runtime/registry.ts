@@ -3,7 +3,7 @@
  * event (shallow: nested objects become refs). Registration is iterative so long linked lists cannot
  * overflow the stack; getters are never invoked.
  */
-import type { TraceEvent } from '../types/trace';
+import { MAX_STRING_LENGTH, type TraceEvent } from '../types/trace';
 import type { HeapKind, SerializedObj, V } from '../types/values';
 import { UNDEF } from '../types/values';
 import {
@@ -19,6 +19,8 @@ export const MAX_STRING = 10_000;
 
 export interface Emitter {
   emit(ev: TraceEvent): void;
+  /** the program built more data than the memory limits allow: stops the run */
+  outOfMemory(): never;
 }
 
 export function heapKindOf(raw: object): HeapKind {
@@ -81,6 +83,7 @@ export class Registry {
         if (objectIs(v, -0)) return { n: '-0' };
         return v;
       case 'string':
+        if (v.length > MAX_STRING_LENGTH) this.emitter.outOfMemory();
         return v.length >= INTERN_MIN ? { s: this.intern(v) } : v;
       case 'boolean':
         return v;

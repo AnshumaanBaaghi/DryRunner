@@ -79,6 +79,19 @@ test('runaway code never freezes the tab and stays playable', async ({ page }) =
   await expect(page.getByTestId('hud-title')).toContainText('called from');
 });
 
+test('code eating memory stops at the memory limit instead of exhausting the heap', async ({ page }) => {
+  const { errors } = await openApp(page);
+  await runCode(page, 'const a = new Array(2 ** 31).fill(0);\nconsole.log(a.length);');
+  await page.getByRole('button', { name: 'Go to end' }).click();
+  await expect(page.getByTestId('hud-title')).toContainText('memory limit');
+  await runCode(page, 'let a = [1];\nfor (let i = 0; i < 40; i++) {\n  a = a.concat(a);\n}');
+  await page.getByRole('button', { name: 'Go to end' }).click();
+  await expect(page.getByTestId('hud-title')).toContainText('memory limit');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByTestId('hud-title')).not.toContainText('memory limit');
+  expect(errors).toEqual([]);
+});
+
 test('runtime errors point at the failing line; compile errors are friendly', async ({ page }) => {
   await openApp(page);
   await runCode(page, 'const node = null;\nconsole.log(node.val);');

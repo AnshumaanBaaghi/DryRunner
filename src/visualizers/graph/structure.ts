@@ -222,20 +222,23 @@ function scan(tl: Timeline, objId: ObjId, kind: GraphKind): GraphScan | null {
   const rowOfItem = new Map<ObjId, ObjId>();
   const keys = new Set<NodeId>();
   const edges = new Map<string, GraphEdge>();
+  /** the node each row was last read as */
+  const readAs = new Map<ObjId, NodeId>();
   let found: Row[] | null = null;
   let length = 0;
   for (const s of changeSteps(tl, watch)) {
     const snap = tl.snapshots[s];
     const touched = new Set(tl.diffs[s].heap.map((h) => rowOfItem.get(h.id) ?? h.id));
-    // the outer object changed: rows may have moved, so all are read again
-    const reread = !found || touched.has(objId);
-    if (reread) found = graphRows(tl, snap, objId, kind);
+    // the outer object changed: rows may have moved or been added
+    if (!found || touched.has(objId)) found = graphRows(tl, snap, objId, kind);
     if (!found) return null;
     length = Math.max(length, found.length);
     for (const r of found) {
       keys.add(r.node);
       const row = r.id === null ? undefined : snap.heap.get(r.id);
-      if (!row || r.id === null || (!reread && !touched.has(r.id))) continue;
+      // a row is read when new, changed or moved to another node (re-reading the rest each time is quadratic)
+      if (!row || r.id === null || (readAs.get(r.id) === r.node && !touched.has(r.id))) continue;
+      readAs.set(r.id, r.node);
       rows.add(r.id);
       watch.add(r.id);
       const entries = rowEntries(tl, snap, kind, row);

@@ -5,7 +5,7 @@
  *  - Proxy invariants hold (frozen/non-writable props are returned raw).
  * Mutations become semantic `mutate` events; index reads and Map/Set lookups become `read` events.
  */
-import type { MutOp, ReadEvent, TraceEvent } from '../types/trace';
+import { MAX_COLLECTION_SIZE, MAX_TOTAL_ELEMENTS, type MutOp, type ReadEvent, type TraceEvent } from '../types/trace';
 import type { V } from '../types/values';
 import { arrayMethods } from './arrayMethods';
 import { collectionMethods } from './collectionMethods';
@@ -19,12 +19,21 @@ export interface MembraneHost {
   emit(ev: TraceEvent): void;
   /** Read events are rate-limited per step by the host. */
   read(ev: ReadEvent): void;
+  /** the program built more data than the memory limits allow: stops the run */
+  outOfMemory(): never;
 }
 
 export type MutateExtra = Partial<Pick<Extract<TraceEvent, { t: 'mutate' }>, 'key' | 'old' | 'value' | 'args' | 'removed' | 'after' | 'perm' | 'length'>>;
 
 const INDEX_RE = /^(?:0|[1-9]\d{0,9})$/;
 export const isIndexKey = (key: PropertyKey): key is string => typeof key === 'string' && INDEX_RE.test(key);
+
+/** Element count of a collection (0 for other objects). */
+function sizeOf(raw: object, kind: string): number {
+  if (kind === 'array' || kind === 'typed') return (raw as ArrayLike<unknown>).length;
+  if (kind === 'map' || kind === 'set') return (raw as { size: number }).size;
+  return 0;
+}
 
 export class Membrane {
   readonly registry: Registry;
@@ -38,6 +47,8 @@ export class Membrane {
   private readonly typedHandler: ProxyHandler<object>;
   readonly arrayImpl: Record<PropertyKey, (...args: unknown[]) => unknown>;
   readonly collectionImpl: ReturnType<typeof collectionMethods>;
+  /** elements of the arrays, typed arrays, Maps and Sets tracked so far, growth included (never decreases) */
+  private elements = 0;
 
   constructor(host: MembraneHost) {
     this.host = host;
@@ -115,6 +126,9 @@ export class Membrane {
     const existing = this.rawToProxy.get(v);
     if (existing) return existing;
     const kind = heapKindOf(v);
+    // before anything walks it: a runaway allocation (`new Array(2 ** 31)`) stops here
+    const size = sizeOf(v, kind);
+    this.charge(size, size);
     const canProxy = this.proxyable(v, kind);
     if (canProxy) this.clean(v, kind);
     this.registry.register(v);
@@ -132,7 +146,15 @@ export class Membrane {
   }
 
   mutate(raw: object, op: MutOp, path: (string | number)[], extra: MutateExtra = {}): void {
+    // checked before the event leaves: `a.length = 1e9` must not reach the page
+    if (isArray(raw)) this.charge((raw as unknown[]).length, extra.args?.length ?? 0);
     this.host.emit({ t: 'mutate', id: this.idOf(raw), op, path, ...extra });
+  }
+
+  /** Counts `added` elements against the total and stops the run when one collection or the total is too big. */
+  private charge(size: number, added: number): void {
+    this.elements += added;
+    if (size > MAX_COLLECTION_SIZE || this.elements > MAX_TOTAL_ELEMENTS) this.host.outOfMemory();
   }
 
   read(raw: object, key: string | number, value: unknown): void {

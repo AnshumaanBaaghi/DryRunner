@@ -103,7 +103,8 @@ export function applyMutation(obj: HeapObj, ev: MutateEvent): HeapObj {
     case 'reverse':
     case 'fill':
     case 'copyWithin':
-      return ev.after ? { ...obj, elems: List(ev.after) } : obj;
+      // a capped payload carries the real length
+      return ev.after ? { ...obj, elems: List(ev.after), ...(ev.length !== undefined && { length: ev.length }) } : obj;
     case 'mapSet':
       return setEntry(obj, orElse(ev.key, UNDEF), orElse(ev.value, UNDEF));
     case 'setAdd':

@@ -48,7 +48,7 @@ export class Tracer {
     this.lastFlush = this.t0;
     this.mainFrame = newFrame(0, 0, 0, null, false);
     this.stack[0] = this.mainFrame;
-    this.membrane = new Membrane({ emit: (ev) => this.emit(ev), read: (ev) => this.read(ev) });
+    this.membrane = new Membrane({ emit: (ev) => this.emit(ev), read: (ev) => this.read(ev), outOfMemory: () => this.abort('limit-memory') });
     this.console = makeConsole((level, args) => this.log(level, args));
   }
 

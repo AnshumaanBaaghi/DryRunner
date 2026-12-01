@@ -29,7 +29,7 @@ export type MutOp =
   | 'setDelete'
   | 'setClear';
 
-export type EndStatus = 'ok' | 'error' | 'limit-steps' | 'limit-depth' | 'timeout';
+export type EndStatus = 'ok' | 'error' | 'limit-steps' | 'limit-depth' | 'limit-memory' | 'timeout';
 
 // ── step-creating ──
 export interface StmtEvent {
@@ -210,3 +210,11 @@ export interface RunLimits {
 }
 
 export const DEFAULT_LIMITS: RunLimits = { maxSteps: 20_000, maxDepth: 1_000, timeoutMs: 3_000, seed: 42 };
+
+/**
+ * Memory limits: data a program builds past these stops the run (`limit-memory`) before the worker's heap runs
+ * out or the trace grows too big for the page to fold. Far above what a dry run can usefully show.
+ */
+export const MAX_COLLECTION_SIZE = 5_000_000;
+export const MAX_TOTAL_ELEMENTS = 30_000_000;
+export const MAX_STRING_LENGTH = 10_000_000;

@@ -1,6 +1,6 @@
 /** Plain-English narration of a step plus its evaluation chain (the HUD and the trace table's Event column). */
 import type { AssignShape } from '../types/meta';
-import type { CondEvent, ReturnEvent } from '../types/trace';
+import { MAX_COLLECTION_SIZE, MAX_STRING_LENGTH, MAX_TOTAL_ELEMENTS, type CondEvent, type ReturnEvent } from '../types/trace';
 import type { V } from '../types/values';
 import { frameById, visibleVars } from '../timeline/scope';
 import type { Snapshot, StepRecord, Timeline, VarChange } from '../timeline/types';
@@ -271,6 +271,10 @@ export function describeStep(tl: Timeline, i: number): StepDescription {
         case 'error': return base(`Program stopped by an uncaught ${tl.endError?.name ?? 'error'}: ${tl.endError?.message ?? ''}`, 'error');
         case 'limit-steps': return base(`Stopped after ${steps.toLocaleString()} steps (step limit) — the trace so far is fully playable.`, 'warn');
         case 'limit-depth': return base('Stopped: maximum recursion depth exceeded — likely runaway recursion.', 'warn');
+        case 'limit-memory': return base(
+          `Stopped: memory limit — the program built more data than a dry run can hold (over ${MAX_COLLECTION_SIZE.toLocaleString()} elements in one array, ${MAX_TOTAL_ELEMENTS.toLocaleString()} in total, or a string over ${MAX_STRING_LENGTH.toLocaleString()} characters). The trace so far is fully playable.`,
+          'warn',
+        );
         case 'timeout': return base('Stopped: time limit reached — the trace so far is fully playable.', 'warn');
         default: return base('Running…', 'info');
       }

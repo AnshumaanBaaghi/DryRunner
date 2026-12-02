@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { describeStep, loopStatus } from '../../src/engine/describe/narrate';
+import { traceColumns } from '../../src/engine/describe/traceRows';
 import { timelineOf } from '../helpers/timeline';
 
 describe('narration and evaluation chains', () => {
@@ -60,5 +61,19 @@ let x = 1, y = 2;
   it('explains limits at the end', async () => {
     const tl = await timelineOf('while (true) {}', { maxSteps: 50 });
     expect(describeStep(tl, tl.steps.length - 1).title).toMatch(/step limit/);
+  });
+});
+
+describe('trace table columns', () => {
+  it('one column per variable; a name in several functions is qualified, same-named functions by their line', async () => {
+    const tl = await timelineOf(`const pairs = [];
+[1, 2].forEach((start) => {
+  pairs.push(start);
+});
+[3].forEach((start) => {
+  pairs.push(start);
+});`);
+    const keys = traceColumns(tl).map((c) => c.key);
+    expect(keys).toEqual(['pairs', 'callback@2.start', 'callback@5.start']);
   });
 });

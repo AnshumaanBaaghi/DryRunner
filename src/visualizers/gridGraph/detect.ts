@@ -49,7 +49,7 @@ interface Candidate {
 }
 
 /** Every cell of the 2D array holds a plain value (number, string, boolean) once the run is over. */
-function holdsValues(tl: Timeline, id: ObjId): boolean {
+export function holdsValues(tl: Timeline, id: ObjId): boolean {
   const snap = tl.snapshots[tl.snapshots.length - 1];
   for (const row of snap.heap.get(id)?.elems ?? []) {
     for (const v of deref(snap, row)?.elems ?? []) if (refId(v) !== null) return false;

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { OBSTACLE_PATH } from '../visualizers/gridGraph/cases';
+import { RAIN } from '../visualizers/matrix/cases';
 import { counter, openApp, runCode, selectExample, waitDone, type Hook } from './helpers';
 
 /** What each example must show without any override (primary view first, then the others). */
@@ -118,6 +119,22 @@ test.describe('3D stage', () => {
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowRight');
     await expect(page.getByTestId('hud-viz')).toContainText('back out of (2,0)');
+    expect(errors).toEqual([]);
+  });
+
+  test('a 2D array read by loops and helpers is shown as a grid of raised values', async ({ page }) => {
+    const { errors } = await openApp(page);
+    await runCode(page, RAIN);
+    await expect(primaryChip(page)).toHaveAttribute('data-viz', 'matrix');
+    await expect(primaryChip(page)).toContainText('heightMap');
+    // step until the helper reads the row around the current cell
+    const reads = () => page.evaluate(() => document.querySelector('[data-testid="hud-viz"]')?.textContent ?? '');
+    for (let k = 0; k < 80 && !/read heightMap\[1\]\[\d\]/.test(await reads()); k++) await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('hud-viz')).toContainText(/read heightMap\[1\]\[\d\] = \d/);
+    const { last } = await counter(page);
+    await gotoStep(page, last);
+    await gotoStep(page, Math.round(last / 2));
+    await expect(page.getByTestId('stage-canvas').locator('canvas')).toBeVisible();
     expect(errors).toEqual([]);
   });
 

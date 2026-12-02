@@ -15,7 +15,7 @@ export const FALLBACK_ID = 'scalars';
 
 /** Tie-break for equal scores, most specific first: the registry order never decides what is shown. */
 export const SPECIFICITY = [
-  'graph', 'gridGraph', 'tree', 'linkedList', 'memo', 'backtracking', 'dp2d', 'dp1d', 'recursionTree',
+  'gridGraph', 'graph', 'tree', 'linkedList', 'memo', 'backtracking', 'dp2d', 'dp1d', 'matrix', 'recursionTree',
   'stack', 'queue', 'array', 'hashMap', 'callStack', 'scalars',
 ];
 

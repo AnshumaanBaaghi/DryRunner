@@ -112,6 +112,8 @@ export interface ClassInfo {
 export interface StaticAnalysis {
   /** `X[P]` usages: object identifier name, index identifier name (or `P±k` base), enclosing fn. */
   indexUsage: { object: string; index: string; fnId: number }[];
+  /** `X[R][C]` usages: object identifier name, row and column index identifier names (or `P±k` bases), enclosing fn. */
+  cellUsage: { object: string; row: string; col: string; fnId: number }[];
   /** `X.m(...)` call sites on identifiers. */
   methodCalls: { object: string; method: string; fnId: number }[];
   classes: ClassInfo[];

@@ -57,9 +57,12 @@ export function traceColumns(tl: Timeline): TraceColumn[] {
       columns.push({ key: name, label: name, bids });
       continue;
     }
+    // functions sharing a name (two `callback` arrows) are told apart by their line
+    const fnName = (fnId: number) => tl.meta.fns[fnId]?.name ?? 'fn';
+    const shared = new Set(fnIds.filter((f, k) => f !== 0 && fnIds.some((g, j) => j !== k && g !== 0 && fnName(g) === fnName(f))));
     for (const fnId of fnIds) {
       const fn = tl.meta.fns[fnId];
-      const label = fnId === 0 ? name : `${fn?.name ?? 'fn'}.${name}`;
+      const label = fnId === 0 ? name : `${fnName(fnId)}${shared.has(fnId) ? `@${fn?.loc.line}` : ''}.${name}`;
       columns.push({ key: label, label, bids: bids.filter((b) => tl.meta.bindings[b].fnId === fnId) });
     }
   }

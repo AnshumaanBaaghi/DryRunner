@@ -29,6 +29,13 @@ export interface Analysis {
 type AnyPath = NodePath<Node>;
 type BabelBinding = NonNullable<ReturnType<AnyPath['scope']['getBinding']>>;
 
+/** The variable an index expression is built on: `i`, or the base of `i + 1` / `i - 1`. */
+function indexName(node: Node): string | null {
+  if (t.isIdentifier(node)) return node.name;
+  if (t.isBinaryExpression(node) && (node.operator === '+' || node.operator === '-') && t.isIdentifier(node.left)) return node.left.name;
+  return null;
+}
+
 function fail(message: string, node: Node): never {
   throw new InstrumentError(message, node);
 }
@@ -203,6 +210,7 @@ export function analyze(ast: BabelTypes.File): Analysis {
   const bindings: BindingMeta[] = [];
   const classes: ClassInfo[] = [];
   const indexUsage: StaticAnalysis['indexUsage'] = [];
+  const cellUsage: StaticAnalysis['cellUsage'] = [];
   const methodCalls: StaticAnalysis['methodCalls'] = [];
   const functions: StaticAnalysis['functions'] = [];
   let hasTopLevelCall = false;
@@ -312,11 +320,15 @@ export function analyze(ast: BabelTypes.File): Analysis {
     },
     MemberExpression(path) {
       const { object, property, computed } = path.node;
-      if (!computed || !t.isIdentifier(object)) return;
-      let index: string | null = null;
-      if (t.isIdentifier(property)) index = property.name;
-      else if (t.isBinaryExpression(property) && (property.operator === '+' || property.operator === '-') &&
-        t.isIdentifier(property.left)) index = property.left.name;
+      if (!computed) return;
+      // `grid[r][c]` (also `grid[r + 1][c - 1]`): both subscripts
+      if (t.isMemberExpression(object) && object.computed && t.isIdentifier(object.object)) {
+        const row = indexName(object.property);
+        const col = indexName(property);
+        if (row && col) cellUsage.push({ object: object.object.name, row, col, fnId: fnOf(path as AnyPath) });
+      }
+      if (!t.isIdentifier(object)) return;
+      const index = indexName(property);
       if (index) indexUsage.push({ object: object.name, index, fnId: fnOf(path as AnyPath) });
     },
     AwaitExpression(path) {
@@ -470,6 +482,6 @@ export function analyze(ast: BabelTypes.File): Analysis {
 
   return {
     fnIdOf, loopIdOf, bidOf, privateClasses, derivedClasses, implicitGlobals, fns, loops, bindings,
-    analysis: { indexUsage, methodCalls, classes, hasTopLevelCall: hasTopLevelCall || hasTopLevelCode, functions },
+    analysis: { indexUsage, cellUsage, methodCalls, classes, hasTopLevelCall: hasTopLevelCall || hasTopLevelCode, functions },
   };
 }

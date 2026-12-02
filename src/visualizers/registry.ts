@@ -8,6 +8,7 @@ import { graphVisualizer } from './graph';
 import { gridGraphVisualizer } from './gridGraph';
 import { hashMapVisualizer } from './hashMap';
 import { linkedListVisualizer } from './linkedList';
+import { matrixVisualizer } from './matrix';
 import { memoVisualizer } from './memo';
 import { queueVisualizer } from './queue';
 import { recursionTreeVisualizer } from './recursionTree';
@@ -27,6 +28,7 @@ const PLUGINS: AnyVisualizer[] = [
   linkedListVisualizer,
   treeVisualizer,
   gridGraphVisualizer,
+  matrixVisualizer,
   stackVisualizer,
   queueVisualizer,
   hashMapVisualizer,
